@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-01/schema",
+  "title": "highsp Fitting Parameters Specification (params.json)",
+  "description": "Configuration passed to highsp_cli.py fit. Soil resistances can be provided either as depth-based 'layers' (recommended; auto-mapped to any pile length/segment count) or explicit per-segment 'units'.",
+  "type": "object",
+  "required": ["piles"],
+  "properties": {
+    "project_name": {
+      "type": "string",
+      "description": "Optional project name to verify/set on CCWAPC print header."
+    },
+    "geotech_baseline": {
+      "type": "object",
+      "description": "Optional geotechnical recommended baseline (layers + tip_kpa). When provided, fit verifies each pile's qs and qp stay within +/-soil_variation_pct (default 20%) of baseline.",
+      "properties": {
+        "layers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["from_m", "to_m"],
+            "properties": {
+              "name": { "type": "string" },
+              "from_m": { "type": "number" },
+              "to_m": { "type": "number" },
+              "unit_kpa": { "type": "number" },
+              "unit_kpa_start": { "type": "number" },
+              "unit_kpa_end": { "type": "number" }
+            }
+          }
+        },
+        "tip_kpa": { "type": "number" }
+      }
+    },
+    "defaults": {
+      "type": "object",
+      "description": "Project-wide defaults inherited by every pile unless overridden per pile.",
+      "properties": {
+        "mq_limit": { "type": "number", "default": 4.5 },
+        "mq_target": { "type": "number", "default": 3.8, "description": "Preferred upper target when auto-aligning velocity baseline." },
+        "bta": { "type": "number", "default": 1.00 },
+        "design_ra_kn": { "type": "number", "description": "Design characteristic bearing capacity Ra (kN)." },
+        "design_ru_kn": { "type": "number", "description": "Design ultimate bearing capacity Ru (kN). Defaults to 2 * design_ra_kn if omitted." },
+        "ru_min_ratio": { "type": "number", "default": 1.1, "description": "Minimum Ru / design_ru_kn ratio for qualified piles (default 1.1)." },
+        "ru_max_ratio": { "type": "number", "default": 1.5, "description": "Maximum Ru / design_ru_kn ratio for qualified piles (default 1.5)." },
+        "soil_variation_pct": { "type": "number", "default": 20.0, "description": "Allowed +/- percentage deviation from geotech_baseline (default 20%)." },
+        "require_distinct_soil": { "type": "boolean", "default": true, "description": "Reject identical (qs, qp) parameters across multiple piles." },
+        "allow_auto_align": { "type": "boolean", "default": true },
+        "blend_candidates": {
+          "type": "array",
+          "items": { "type": "number" },
+          "default": [0.76, 0.82, 0.86, 0.90, 0.94]
+        },
+        "qskn": { "type": "number", "default": 1.60, "description": "Shaft quake (mm)." },
+        "qtoe": { "type": "number", "default": 2.00, "description": "Toe quake (mm)." },
+        "sskn": { "type": "number", "default": 0.78, "description": "Shaft Smith damping (s/m)." },
+        "stoe": { "type": "number", "default": 2.80, "description": "Toe Smith damping (s/m)." },
+        "cskn": { "type": "number", "default": 0.62 },
+        "ctoe": { "type": "number", "default": 1.00 },
+        "unld": { "type": "number", "default": 0.28 },
+        "plug": { "type": "number", "default": 0.60 },
+        "lskn": { "type": "number", "default": 0.50 },
+        "ltoe": { "type": "number", "default": 0.30 }
+      }
+    },
+    "piles": {
+      "type": "object",
+      "description": "Map of pile_id (matching <pile_id>.cas stem) to per-pile soil & fitting config.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["tip_kpa"],
+        "properties": {
+          "layers": {
+            "type": "array",
+            "description": "Depth-based soil strata mapped automatically to the pile's CCWAPC segments [1..N]. Each layer covers (from_m, to_m].",
+            "items": {
+              "type": "object",
+              "required": ["from_m", "to_m"],
+              "properties": {
+                "name": { "type": "string" },
+                "from_m": { "type": "number" },
+                "to_m": { "type": "number" },
+                "unit_kpa": { "type": "number", "description": "Uniform unit shaft resistance qs (kPa) across this layer." },
+                "unit_kpa_start": { "type": "number", "description": "Optional linear ramp start (kPa) at top of layer (e.g., upper fill)." },
+                "unit_kpa_end": { "type": "number", "description": "Optional linear ramp end (kPa) at bottom of layer." }
+              }
+            }
+          },
+          "units": {
+            "type": "array",
+            "items": { "type": "number" },
+            "description": "Optional explicit per-segment qs (kPa) array of exact length N. Overrides 'layers' if provided."
+          },
+          "tip_kpa": { "type": "number", "description": "Unit toe resistance qp (kPa)." },
+          "bta": { "type": "number", "description": "Per-pile override for 完整性系数 (default 1.00). If < 1.00, must also specify 'defects' or 'defect_depth_m'." },
+          "defect_depth_m": { "type": "number", "description": "Shorthand depth below sensor (m) for a single defect with beta = bta spanning 2-3 segments." },
+          "defect_span_segments": { "type": "integer", "default": 3, "description": "Number of adjacent segments (2 or 3) to adjust for shorthand defect_depth_m." },
+          "defects": {
+            "type": "array",
+            "description": "Local pile impedance defects (depth measured below sensor installation position). Adjusts 2-3 adjacent segments smoothly so CCWAPC 最大缺损 matches beta at depth_m.",
+            "items": {
+              "type": "object",
+              "required": ["depth_m", "beta"],
+              "properties": {
+                "depth_m": { "type": "number", "description": "Defect center depth below sensor installation position (m)." },
+                "beta": { "type": "number", "description": "Impedance reduction factor (e.g. 0.85 for Class II slight defect)." },
+                "span_segments": { "type": "integer", "default": 3, "minimum": 2, "maximum": 3, "description": "Number of adjacent segments (2 or 3) over which to distribute the defect." }
+              }
+            }
+          },
+          "allow_ru_out_of_range": { "type": "boolean", "default": false, "description": "Set true only if intentionally fitting an unqualified pile or custom Ru outside 1.1~1.5x design_ru_kn." },
+          "mq_limit": { "type": "number" },
+          "mq_target": { "type": "number" },
+          "qskn": { "type": "number" },
+          "qtoe": { "type": "number" },
+          "sskn": { "type": "number" },
+          "stoe": { "type": "number" },
+          "cskn": { "type": "number" },
+          "ctoe": { "type": "number" },
+          "unld": { "type": "number" },
+          "plug": { "type": "number" },
+          "lskn": { "type": "number" },
+          "ltoe": { "type": "number" },
+          "force_align": { "type": "boolean", "default": false },
+          "blend": { "type": "number", "description": "Optional fixed blend weight (0..1) if overriding adaptive blend search." },
+          "rsg_file": { "type": "string", "description": "Optional .rsg filename when .cas is absent (auto-matched by pile number if omitted)." },
+          "L_m": { "type": "number", "description": "Required only when generating .cas from .rsg: pile length below sensor (m)." },
+          "diameter_m": { "type": "number", "default": 0.8, "description": "Used when generating .cas from .rsg." },
+          "c_nom_km_s": { "type": "number", "default": 3.80 },
+          "density_kg_m3": { "type": "number", "default": 2400.0 },
+          "hammer_T": { "type": "number", "default": 5.0 },
+          "drop_m": { "type": "number", "default": 1.5 },
+          "field_set_mm": { "type": "number", "default": 2.0 },
+          "date": { "type": "string", "description": "YYYY-MM-DD when generating .cas from .rsg." },
+          "target_fmax_kn": { "type": "number", "description": "Optional target peak force (kN) when generating .cas from .rsg." }
+        }
+      }
+    }
+  }
+}
